@@ -15,9 +15,8 @@
   --tbl-head-bg:#3a2510; --tbl-head-fg:#e8d4b8;
   --tbl-row-even:#faf3e8; --tbl-row-odd:#f2e6d0;
   --tbl-border:rgba(139,111,71,.25); --tbl-hover:rgba(180,140,80,.15);
-  --tbl-hover-solid:#ede0c4; /* sticky列用：不透明ホバー色 */
-  /* ハイライト色（テンプレート条件付き書式に準拠） */
-  --hl-light-bg:transparent; --hl-light-fg:#9C0006; /* 薄：赤字のみ（17/EDU19-20） */
+  /* ハイライト色（セピア系） */
+  --hl-light-bg:#fff0f0; --hl-light-fg:#9C0006; /* 薄い：淡ピンク＋赤文字 */
   --hl-dark-bg:#FFC7CE;   --hl-dark-fg:#9C0006;  /* 濃い：ピンク背景＋赤文字 */
 }
 *{box-sizing:border-box;margin:0;padding:0;}
@@ -89,7 +88,7 @@ table.pivot thead tr.col-hdr th{
   background:#5a3a1e;color:#e8d4b8;font-size:11px;font-weight:600;
   padding:7px 12px;border-right:1px solid rgba(255,255,255,.1);
   border-bottom:2px solid var(--sepia);text-align:center;
-  white-space:nowrap;}
+  white-space:nowrap;position:sticky;top:0;}
 
 /* 名前列スティッキー */
 table.pivot thead tr.grp  th:first-child,
@@ -101,25 +100,18 @@ table.pivot thead tr.col-hdr th:first-child{z-index:4;background:#5a3a1e;}
 table.pivot tbody tr:nth-child(even) td{background:var(--tbl-row-even);}
 table.pivot tbody tr:nth-child(odd)  td{background:var(--tbl-row-odd);}
 table.pivot tbody tr:hover td{background:var(--tbl-hover)!important;}
-
 table.pivot tbody td{
   padding:7px 12px;border-right:1px solid var(--tbl-border);
   border-bottom:1px solid var(--tbl-border);text-align:center;white-space:nowrap;color:var(--ink);}
-
-/* 名前列: td:first-child は background を必ず上書き（specificity を高くするため行パターン×3とhover全対応） */
-table.pivot tbody td:first-child,
-table.pivot tbody tr:nth-child(even) td:first-child,
-table.pivot tbody tr:nth-child(odd) td:first-child{
+table.pivot tbody td:first-child{
   font-family:'Shippori Mincho',serif;font-weight:700;font-size:12px;
-  text-align:left;padding:6px 12px;background:var(--parchment) !important;
+  text-align:left;padding:6px 12px;background:var(--parchment);
   border-right:2px solid var(--sepia);min-width:160px;max-width:220px;
   white-space:normal;word-break:break-all;line-height:1.6;}
-table.pivot tbody tr:hover td:first-child{
-  background:var(--tbl-hover-solid)!important;}
 .grp-border{border-left:2px solid var(--sepia)!important;}
 
 /* 能力値ハイライト */
-td.hl{color:var(--hl-light-fg)!important;font-weight:700;}
+td.hl{background:var(--hl-light-bg)!important;color:var(--hl-light-fg)!important;font-weight:700;border:1px solid #FFB3B3!important;}
 td.hd{background:var(--hl-dark-bg)!important; color:var(--hl-dark-fg)!important; font-weight:700;border:1px solid #FF8080!important;}
 
 /* その他・括弧技能セル（数値右寄せ） */
@@ -219,15 +211,12 @@ tr.drag-over td{border-top:2px solid var(--sepia)!important;}
         <option value="">— 登録順 —</option>
         <option value="名前">名前</option>
         <option value="年齢">年齢</option>
-        <option value="身長">身長</option>
-        <option value="体重">体重</option>
         <option value="STR">STR</option><option value="CON">CON</option>
         <option value="POW">POW</option><option value="DEX">DEX</option>
         <option value="APP">APP</option><option value="SIZ">SIZ</option>
         <option value="INT">INT</option><option value="EDU">EDU</option>
         <option value="HP">HP</option><option value="MP">MP</option>
-        <option value="DB">DB</option>
-        <option value="SAN値">SAN</option>
+        <option value="現在SAN値">SAN</option>
         <option value="所持金">所持金</option>
       </select>
       <select id="sort-dir">
@@ -282,7 +271,7 @@ const STANDARD_SKILLS = [
 const BASE_HEADERS = [
   '名前','年齢','身長(cm)','体重(kg)',
   'STR','CON','POW','DEX','APP','SIZ','INT','EDU',
-  'HP','MP','DB','SAN値','所持金',
+  'HP(現在)','HP(最大)','MP','DB','現在SAN値','現在の所持金',
   ...STANDARD_SKILLS,
   'その他'
 ];
@@ -290,7 +279,7 @@ const BASE_HEADERS = [
 const COL_GROUPS = [
   {label:'基本情報',  cols:['名前','年齢','身長(cm)','体重(kg)']},
   {label:'能力値',    cols:['STR','CON','POW','DEX','APP','SIZ','INT','EDU']},
-  {label:'その他能力',cols:['HP','MP','DB','SAN値','所持金']},
+  {label:'その他能力',cols:['HP(現在)','HP(最大)','MP','DB','現在SAN値','現在の所持金']},
   {label:'戦闘技能',  cols:['回避','キック','組み付き','こぶし（パンチ）','頭突き','投擲','マーシャルアーツ','拳銃','サブマシンガン','ショットガン','マシンガン','ライフル']},
   {label:'探索技能',  cols:['応急手当','鍵開け','隠す','隠れる','聞き耳','忍び歩き','写真術','精神分析','追跡','登攀','図書館','目星']},
   {label:'行動技能',  cols:['運転','機械修理','重機械操作','乗馬','水泳','製作','操縦','跳躍','電気修理','ナビゲート','変装']},
@@ -417,20 +406,18 @@ function parseText(text) {
 // 色判定
 // ══════════════════════════════════════════════
 function statFillRgb(key, val) {
-  // テンプレートの条件付き書式と完全一致:
-  // 通常能力値: 18以上→FFC7CE背景+9C0006赤字 / 17→9C0006赤字のみ（背景なし）
-  // EDU: 21以上→FFC7CE+赤字 / 19-20→赤字のみ
+  // Excelの条件付き書式と統一: 薄=FFF0F0(淡ピンク), 濃=FFC7CE(ピンク)
+  // フォント色は両方 9C0006（濃い赤）
   if (key==='EDU') {
-    if (val===19||val===20) return {bg:null, font:'9C0006'};   // 赤字のみ
-    if (val>=21)            return {bg:'FFC7CE', font:'9C0006'}; // 濃ピンク+赤字
+    if (val===19||val===20) return {bg:'FFF0F0', font:'9C0006'}; // 薄
+    if (val>=21)            return {bg:'FFC7CE', font:'9C0006'}; // 濃
   } else {
-    if (val===17) return {bg:null, font:'9C0006'};   // 赤字のみ
-    if (val>=18)  return {bg:'FFC7CE', font:'9C0006'}; // 濃ピンク+赤字
+    if (val===17) return {bg:'FFF0F0', font:'9C0006'};
+    if (val>=18)  return {bg:'FFC7CE', font:'9C0006'};
   }
   return null;
 }
 function statTdCls(key, val) {
-  // テンプレート準拠: 17/EDU19-20→赤字のみ(hl), 18+/EDU21+→FFC7CE背景+赤字(hd)
   if (key==='EDU') {
     if (val===19||val===20) return 'hl';
     if (val>=21)            return 'hd';
@@ -453,11 +440,8 @@ function applySort() {
     let va, vb;
     if (key==='名前')       {va=a.name||'';vb=b.name||'';}
     else if (key==='年齢')  {va=parseInt(a.age)||0;vb=parseInt(b.age)||0;}
-    else if (key==='身長')  {va=parseFloat(a.height)||0;vb=parseFloat(b.height)||0;}
-    else if (key==='体重')  {va=parseFloat(a.weight)||0;vb=parseFloat(b.weight)||0;}
-    else if (key==='DB')    {va=a.DB||'';vb=b.DB||'';}
     else if (key==='所持金'){va=a.所持金??-1;vb=b.所持金??-1;}
-    else if (key==='SAN値'){va=a.現在SAN値||0;vb=b.現在SAN値||0;}
+    else if (key==='現在SAN値'){va=a.現在SAN値||0;vb=b.現在SAN値||0;}
     else if (STAT_KEYS.includes(key)){va=a.stats[key]??-1;vb=b.stats[key]??-1;}
     else {va=0;vb=0;}
     if (va<vb) return dir==='asc'?-1:1;
@@ -532,9 +516,9 @@ function renderTable() {
       else if (h==='身長(cm)')     val=e.height||'';
       else if (h==='体重(kg)')     val=e.weight||'';
       else if (h==='DB')           val=e.DB||'';
-      else if (h==='SAN値')    val=e.現在SAN値!==''?e.現在SAN値:'';
-      else if (h==='所持金') val=e.所持金!=null?e.所持金.toLocaleString():'';
-      else if (h==='HP'){
+      else if (h==='現在SAN値')    val=e.現在SAN値!==''?e.現在SAN値:'';
+      else if (h==='現在の所持金') val=e.所持金!=null?e.所持金.toLocaleString():'';
+      else if (h==='HP(現在)'||h==='HP(最大)'){
         const v=e.stats['HP']; val=v??''; tdCls=v!=null?statTdCls('HP',v):'';
       }
       else if (h==='MP'){const v=e.stats['MP'];val=v??'';tdCls=v!=null?statTdCls('MP',v):'';}
@@ -620,105 +604,82 @@ function initDragSort() {
 }
 
 // ══════════════════════════════════════════════
-// Excel生成（テンプレートベース方式）
+// Excel生成
 // ══════════════════════════════════════════════
-
-// テンプレートxlsxのBase64（探索者表テンプレート.xlsx）
-const TMPL_B64 = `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`;
-
 function buildXlsx() {
+  const wb = XLSX.utils.book_new();
+  const ws = {};
+  const headers = BASE_HEADERS;
+  const colIdx  = {};
+  headers.forEach((h,i)=>colIdx[h]=i);
+  const totalCols = headers.length;
+
   const order = displayOrder.length===explorers.length
     ? displayOrder : [...Array(explorers.length).keys()];
 
-  // テンプレートを読み込む
-  const tmplBin = XLSX.read(TMPL_B64, {type:'base64'});
-  const wb = tmplBin;
-  const ws = wb.Sheets['探索者一覧'];
+  // ── ヘッダー行（Excelテンプレートに合わせた書式） ──
+  // 実際のExcel: theme=3 tint=0.8 ≒ #D9D9D9, フォント MS Pゴシック 12pt
+  headers.forEach((h,c)=>{
+    ws[XLSX.utils.encode_cell({r:0,c})] = {
+      v:h, t:'s',
+      s:{
+        font:{name:'MS PGothic', sz:12, bold:false},
+        fill:{fgColor:{rgb:'D9D9D9'}, patternType:'solid'},
+        alignment:{horizontal:'center', vertical:'center', wrapText:false},
+        border:{
+          top:   {style:'thin', color:{rgb:'AAAAAA'}},
+          bottom:{style:'thin', color:{rgb:'AAAAAA'}},
+          left:  {style:'thin', color:{rgb:'AAAAAA'}},
+          right: {style:'thin', color:{rgb:'AAAAAA'}}
+        }
+      }
+    };
+  });
 
-  // テンプレートヘッダー行からcolIdxを構築
-  // テンプレートの列順: 名前,年齢,身長(cm),体重(kg),STR,CON,POW,DEX,APP,SIZ,INT,EDU,HP,MP,DB,SAN値,所持金,...
-  const TMPL_HEADERS = [
-    '名前','年齢','身長(cm)','体重(kg)',
-    'STR','CON','POW','DEX','APP','SIZ','INT','EDU',
-    'HP','MP','DB','SAN値','所持金',
-    '回避','キック','組み付き','こぶし（パンチ）','頭突き','投擲','マーシャルアーツ',
-    '拳銃','サブマシンガン','ショットガン','マシンガン','ライフル',
-    '応急手当','鍵開け','隠す','隠れる','聞き耳','忍び歩き','写真術','精神分析',
-    '追跡','登攀','図書館','目星',
-    '運転','機械修理','重機械操作','乗馬','水泳','製作','操縦','跳躍','電気修理',
-    'ナビゲート','変装','言いくるめ','信用','説得','値切り','母国語',
-    '医学','オカルト','化学','クトゥルフ神話','芸術','経理','考古学','コンピューター',
-    '心理学','人類学','生物学','地質学','電子工学','天文学','博物学','物理学','法律',
-    '薬学','歴史','その他'
-  ];
-  const colIdx = {};
-  TMPL_HEADERS.forEach((h,i) => colIdx[h] = i);
-  const totalCols = TMPL_HEADERS.length;
-
-  // テンプレートのヘッダー行（row=0）からスタイルを取得
-  const getHdrStyle = (ci) => {
-    const addr = XLSX.utils.encode_cell({r:0, c:ci});
-    return ws[addr] ? ws[addr].s : undefined;
-  };
-
-  // 右寄せ対象列（テンプレートで style=1 が付いていた列）
-  const RIGHT_ALIGN_COLS = new Set(['製作','操縦','母国語','芸術','クトゥルフ神話']);
-
-  // その他列は折り返し+左寄せ
-  const WRAP_LEFT_COLS = new Set(['その他']);
-
-  // データ行を書き込む
-  order.forEach((ei, ri) => {
+  // ── データ行 ──
+  const range = {s:{r:0,c:0}, e:{r:order.length, c:totalCols-1}};
+  order.forEach((ei,ri)=>{
     const e = explorers[ei];
-    const r = ri + 1; // 1行目はヘッダー
+    const r = ri+1;
 
     const put = (h, val, fillInfo=null, rightAlign=false) => {
-      const c = colIdx[h];
-      if (c === undefined || val === undefined || val === null || val === '') return;
-      const isNum = typeof val === 'number';
-      const isRight = rightAlign || RIGHT_ALIGN_COLS.has(h);
-      const isWrapLeft = WRAP_LEFT_COLS.has(h);
-
-      // テンプレートヘッダーのスタイルをベースに継承
-      const hdrS = getHdrStyle(c);
-      const baseFont = {name:'ＭＳ Ｐゴシック', sz:12};
-      let align = isWrapLeft
-        ? {horizontal:'left', vertical:'top', wrapText:true}
-        : {horizontal:isRight?'right':'center', vertical:'center'};
-
-      const cellObj = {v:val, t:isNum?'n':'s', s:{font:{...baseFont}, alignment:align}};
-
+      const c=colIdx[h];
+      if (c===undefined||val===undefined||val===null||val==='') return;
+      const isNum=typeof val==='number';
+      const cell={v:val, t:isNum?'n':'s'};
+      cell.s={
+        font:{name:'MS PGothic', sz:12},
+        alignment:{horizontal:rightAlign?'right':'center', vertical:'center'}
+      };
       if (fillInfo) {
-        if (fillInfo.bg) {
-          cellObj.s.fill = {fgColor:{rgb:fillInfo.bg}, patternType:'solid'};
-        }
-        cellObj.s.font = {...baseFont, color:{rgb:fillInfo.font}};
+        cell.s.fill={fgColor:{rgb:fillInfo.bg}, patternType:'solid'};
+        cell.s.font={name:'MS PGothic', sz:12, color:{rgb:fillInfo.font}, bold:true};
       }
-      ws[XLSX.utils.encode_cell({r, c})] = cellObj;
+      ws[XLSX.utils.encode_cell({r,c})]=cell;
     };
 
-    put('名前',    e.name);
-    put('年齢',    e.age ? parseInt(e.age) : undefined);
-    put('身長(cm)', e.height ? parseFloat(e.height) : undefined);
-    put('体重(kg)', e.weight ? parseFloat(e.weight) : undefined);
-    put('DB',      e.DB);
-    put('SAN値',   e.現在SAN値 !== '' ? e.現在SAN値 : undefined);
-    if (e.所持金 != null) put('所持金', e.所持金);
+    put('名前',   e.name);
+    put('年齢',   e.age?parseInt(e.age):undefined);
+    put('身長(cm)', e.height?parseFloat(e.height):undefined);
+    put('体重(kg)', e.weight?parseFloat(e.weight):undefined);
+    put('DB',     e.DB);
+    put('現在SAN値', e.現在SAN値!==''?e.現在SAN値:undefined);
+    if (e.所持金!=null) put('現在の所持金', e.所持金);
 
     for (const key of STAT_KEYS) {
-      const val = e.stats[key];
-      if (val === undefined) continue;
-      const fill = statFillRgb(key, val);
-      if (key === 'HP') { put('HP', val, fill); }
-      else if (key === 'MP') { put('MP', val, fill); }
-      else { put(key, val, fill); }
+      const val=e.stats[key];
+      if (val===undefined) continue;
+      const fill=statFillRgb(key,val);
+      if (key==='HP'){put('HP(現在)',val,fill);put('HP(最大)',val,fill);}
+      else if (key==='MP'){put('MP',val,fill);}
+      else {put(key,val,fill);}
     }
 
     for (const sk of STANDARD_SKILLS) {
-      const entry = e.skills[sk];
-      if (entry === undefined) continue;
-      if (typeof entry === 'object') {
-        put(sk, `${entry.val}\u3000${entry.sub}`, null, true);
+      const entry=e.skills[sk];
+      if (entry===undefined) continue;
+      if (typeof entry==='object') {
+        put(sk, `${entry.val}　${entry.sub}`, null, true);
       } else {
         put(sk, entry);
       }
@@ -726,13 +687,13 @@ function buildXlsx() {
 
     // その他列（改行区切り）
     if (e.otherSkills.length) {
-      const c = colIdx['その他'];
-      if (c !== undefined) {
-        const cellVal = e.otherSkills.map(o => `${o.val}\u3000${o.label}`).join('\n');
-        ws[XLSX.utils.encode_cell({r, c})] = {
-          v: cellVal, t:'s',
+      const c=colIdx['その他'];
+      if (c!==undefined){
+        const cellVal=e.otherSkills.map(o=>`${o.val}　${o.label}`).join('\n');
+        ws[XLSX.utils.encode_cell({r,c})]={
+          v:cellVal, t:'s',
           s:{
-            font:{name:'ＭＳ Ｐゴシック', sz:12},
+            font:{name:'MS PGothic', sz:12},
             alignment:{horizontal:'left', vertical:'top', wrapText:true}
           }
         };
@@ -740,11 +701,61 @@ function buildXlsx() {
     }
   });
 
-  // !refを更新（ヘッダー行＋データ行）
-  ws['!ref'] = XLSX.utils.encode_range({s:{r:0,c:0}, e:{r:order.length, c:totalCols-1}});
+  ws['!ref']=XLSX.utils.encode_range(range);
 
+  // 列幅（Excelテンプレートの実測値ベース）
+  const FIXED_WIDTHS = {
+    '名前':44.8, '年齢':11.7, '身長(cm)':18.4, '体重(kg)':18.4,
+    'STR':9.9,'CON':9.9,'POW':9.9,'DEX':9.9,'APP':9.9,'SIZ':9.9,'INT':9.9,'EDU':9.9,
+    'HP(現在)':18.4,'HP(最大)':18.4,'MP':8.25,'DB':8.25,
+    '現在SAN値':20.2,'現在の所持金':25.25,
+    '回避':11.7,'キック':15,'組み付き':18.4,'こぶし（パンチ）':32,'頭突き':15,
+    '投擲':11.7,'マーシャルアーツ':28.7,'拳銃':11.7,'サブマシンガン':25.25,
+    'ショットガン':21.8,'マシンガン':18.4,'ライフル':15,
+    '応急手当':21.8,'鍵開け':15,'隠す':11.7,'隠れる':15,
+    '聞き耳':11.7,'忍び歩き':18.4,'写真術':18.4,'精神分析':21.8,
+    '追跡':11.7,'登攀':11.7,'図書館':15,'目星':11.7,
+    '運転':11.7,'機械修理':18.4,'重機械操作':28.7,'乗馬':11.7,'水泳':11.7,
+    '製作':11.7,'操縦':11.7,'跳躍':11.7,'電気修理':18.4,'ナビゲート':21.8,'変装':11.7,
+    '言いくるめ':21.8,'信用':11.7,'説得':11.7,'値切り':11.7,'母国語':15,
+    '医学':11.7,'オカルト':15,'化学':11.7,'クトゥルフ神話':30.3,'芸術':11.7,'経理':11.7,
+    '考古学':15,'コンピューター':21.8,'心理学':15,'人類学':18.4,'生物学':15,
+    '地質学':15,'電子工学':18.4,'天文学':15,'博物学':18.4,'物理学':15,'法律':11.7,
+    '薬学':11.7,'歴史':11.7,
+    'その他':40.8
+  };
+  const tw=s=>{let w=0;for(const c of String(s||''))w+=c.charCodeAt(0)>0x7F?2:1;return w;};
+  const colWidths=headers.map(h=>({wch: FIXED_WIDTHS[h] ?? Math.min(tw(h)*1.7+4,44)}));
+  // 名前列はデータに合わせて広げる
+  for (const ei of order) {
+    const e=explorers[ei];
+    const nw=Math.min(tw(e.name||'')*1.5+4,50);
+    if (nw>colWidths[0].wch) colWidths[0].wch=nw;
+  }
+  ws['!cols']=colWidths;
+  ws['!rows']=[{hpt:22}];
+
+  // フィルター（1行目全体）
+  ws['!autofilter']={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:0,c:totalCols-1}})};
+
+  // ウィンドウ枠固定（A列＋1行目）
+  if (!wb.Workbook) wb.Workbook={};
+  if (!wb.Workbook.Sheets) wb.Workbook.Sheets=[];
+  wb.Workbook.Sheets[0]={};
+
+  // SheetViewsで枠固定を設定
+  ws['!sheetViews']=[{
+    state:'frozen',
+    ySplit:1,
+    xSplit:1,
+    topLeftCell:'B2',
+    activePane:'bottomRight'
+  }];
+
+  XLSX.utils.book_append_sheet(wb, ws, '探索者一覧');
   XLSX.writeFile(wb, '探索者表.xlsx');
 }
+
 // ══════════════════════════════════════════════
 // トースト
 // ══════════════════════════════════════════════
