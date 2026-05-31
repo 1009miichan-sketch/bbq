@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>探索者記録簿</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@400;700&family=Noto+Serif+JP:wght@300;400;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{
+  --ink:#1a1410; --parchment:#f5ede0; --sepia:#8b6f47;
+  --sepia-light:#c4a882; --sepia-dark:#4a3520;
+  --blood:#7a1c1c; --blood-light:#a83232; --muted:#6b5a47;
+  --tbl-head-bg:#3a2510; --tbl-head-fg:#e8d4b8;
+  --tbl-row-even:#faf3e8; --tbl-row-odd:#f2e6d0;
+  --tbl-border:rgba(139,111,71,.25); --tbl-hover:rgba(180,140,80,.15);
+  --tbl-hover-solid:#ede0c4; /* sticky列用：不透明ホバー色 */
+  /* ハイライト色（テンプレート条件付き書式に準拠） */
+  --hl-light-bg:transparent; --hl-light-fg:#9C0006; /* 薄：赤字のみ（17/EDU19-20） */
+  --hl-dark-bg:#FFC7CE;   --hl-dark-fg:#9C0006;  /* 濃い：ピンク背景＋赤文字 */
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:#1a1410;font-family:'Noto Serif JP',serif;color:var(--ink);min-height:100vh;}
+body::before{content:'';position:fixed;inset:0;
+  background:repeating-linear-gradient(0deg,transparent,transparent 60px,rgba(255,255,255,.012) 61px),
+             repeating-linear-gradient(90deg,transparent,transparent 60px,rgba(255,255,255,.012) 61px);
+  pointer-events:none;z-index:0;}
+
+.page{position:relative;z-index:1;max-width:1400px;margin:0 auto;padding:44px 20px 80px;}
+
+/* ヘッダー */
+.header{text-align:center;margin-bottom:40px;}
+.ornament-row{display:flex;align-items:center;justify-content:center;gap:16px;margin-bottom:14px;}
+.orn-line{flex:1;height:1px;background:linear-gradient(to right,transparent,var(--sepia-light),transparent);max-width:160px;}
+.orn-sym{font-size:20px;color:var(--sepia-light);opacity:.8;}
+h1{font-family:'Shippori Mincho',serif;font-size:32px;font-weight:700;color:var(--parchment);
+   letter-spacing:.15em;text-shadow:0 2px 12px rgba(180,120,60,.25);margin-bottom:7px;}
+.sub{font-size:11px;color:var(--sepia-light);letter-spacing:.3em;}
+
+/* カード */
+.card{background:var(--parchment);border-radius:2px;padding:28px 32px;position:relative;
+  margin-bottom:18px;
+  box-shadow:0 0 0 1px rgba(139,111,71,.3),0 6px 40px rgba(0,0,0,.55),inset 0 0 60px rgba(180,140,80,.07);}
+.card::before{content:'';position:absolute;inset:6px;border:1px solid rgba(139,111,71,.18);border-radius:1px;pointer-events:none;}
+.sec-title{font-family:'Shippori Mincho',serif;font-size:12px;letter-spacing:.35em;color:var(--sepia-dark);
+  text-align:center;margin-bottom:22px;display:flex;align-items:center;gap:12px;}
+.sec-title::before,.sec-title::after{content:'';flex:1;height:1px;}
+.sec-title::before{background:linear-gradient(to right,transparent,var(--sepia-light));}
+.sec-title::after{background:linear-gradient(to left,transparent,var(--sepia-light));}
+
+/* ドロップゾーン */
+.drop-zone{border:1.5px dashed var(--sepia-light);border-radius:2px;
+  padding:36px 28px;text-align:center;cursor:pointer;
+  transition:all .22s;background:rgba(180,140,80,.04);position:relative;}
+.drop-zone:hover,.drop-zone.over{border-color:var(--sepia);background:rgba(180,140,80,.09);}
+.drop-zone.over{box-shadow:inset 0 0 20px rgba(180,140,80,.14);}
+#file-input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;}
+.drop-icon{font-size:28px;margin-bottom:9px;opacity:.5;}
+.drop-main{font-family:'Shippori Mincho',serif;font-size:15px;color:var(--sepia-dark);margin-bottom:4px;}
+.drop-sub{font-size:11px;color:var(--muted);letter-spacing:.05em;}
+
+/* ─── 並び替えバー ─── */
+.sort-bar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px;font-size:12px;}
+.sort-bar label{color:var(--sepia-dark);font-weight:600;white-space:nowrap;font-size:11px;}
+.sort-bar select,.sort-bar button{
+  font-family:'Noto Serif JP',serif;font-size:11px;padding:5px 9px;
+  border:1px solid var(--sepia-light);border-radius:2px;
+  background:rgba(180,140,80,.08);color:var(--sepia-dark);cursor:pointer;}
+.sort-bar button{background:var(--sepia-dark);color:var(--parchment);border-color:var(--sepia-dark);}
+.sort-bar button:hover{background:var(--sepia);}
+
+/* ─── テーブル ─── */
+.tbl-wrap{overflow-x:auto;border-radius:2px;border:1px solid var(--tbl-border);
+  box-shadow:0 2px 12px rgba(0,0,0,.08);-webkit-overflow-scrolling:touch;}
+.tbl-wrap::-webkit-scrollbar{height:6px;}
+.tbl-wrap::-webkit-scrollbar-track{background:#ecdbc4;}
+.tbl-wrap::-webkit-scrollbar-thumb{background:var(--sepia-light);border-radius:3px;}
+
+table.pivot{border-collapse:collapse;width:max-content;min-width:100%;
+  font-size:12px;font-family:'Noto Serif JP',serif;}
+
+table.pivot thead tr.grp th{
+  background:var(--tbl-head-bg);color:var(--tbl-head-fg);
+  font-family:'Shippori Mincho',serif;font-size:10px;letter-spacing:.2em;
+  padding:6px 10px;border-right:2px solid rgba(255,255,255,.12);
+  text-align:center;white-space:nowrap;}
+table.pivot thead tr.col-hdr th{
+  background:#5a3a1e;color:#e8d4b8;font-size:11px;font-weight:600;
+  padding:7px 12px;border-right:1px solid rgba(255,255,255,.1);
+  border-bottom:2px solid var(--sepia);text-align:center;
+  white-space:nowrap;}
+
+/* 名前列スティッキー */
+table.pivot thead tr.grp  th:first-child,
+table.pivot thead tr.col-hdr th:first-child,
+table.pivot tbody td:first-child{position:sticky;left:0;z-index:2;}
+table.pivot thead tr.grp  th:first-child{z-index:4;background:var(--tbl-head-bg);}
+table.pivot thead tr.col-hdr th:first-child{z-index:4;background:#5a3a1e;}
+
+table.pivot tbody tr:nth-child(even) td{background:var(--tbl-row-even);}
+table.pivot tbody tr:nth-child(odd)  td{background:var(--tbl-row-odd);}
+table.pivot tbody tr:hover td{background:var(--tbl-hover)!important;}
+
+table.pivot tbody td{
+  padding:7px 12px;border-right:1px solid var(--tbl-border);
+  border-bottom:1px solid var(--tbl-border);text-align:center;white-space:nowrap;color:var(--ink);}
+
+/* 名前列: td:first-child は background を必ず上書き（specificity を高くするため行パターン×3とhover全対応） */
+table.pivot tbody td:first-child,
+table.pivot tbody tr:nth-child(even) td:first-child,
+table.pivot tbody tr:nth-child(odd) td:first-child{
+  font-family:'Shippori Mincho',serif;font-weight:700;font-size:12px;
+  text-align:left;padding:6px 12px;background:var(--parchment) !important;
+  border-right:2px solid var(--sepia);min-width:160px;max-width:220px;
+  white-space:normal;word-break:break-all;line-height:1.6;}
+table.pivot tbody tr:hover td:first-child{
+  background:var(--tbl-hover-solid)!important;}
+.grp-border{border-left:2px solid var(--sepia)!important;}
+
+/* 能力値ハイライト */
+td.hl{color:var(--hl-light-fg)!important;font-weight:700;}
+td.hd{background:var(--hl-dark-bg)!important; color:var(--hl-dark-fg)!important; font-weight:700;border:1px solid #FF8080!important;}
+
+/* その他・括弧技能セル（数値右寄せ） */
+td.val-cell{text-align:right!important;padding-right:14px!important;
+  font-variant-numeric:tabular-nums;}
+
+/* その他列はmax-widthで折り返し */
+td.other-td{text-align:left!important;white-space:normal!important;
+  max-width:200px;word-break:break-all;line-height:1.6;padding:6px 10px!important;}
+
+/* ドラッグ並び替え */
+tr.dragging{opacity:.4;}
+tr.drag-over td{border-top:2px solid var(--sepia)!important;}
+.drag-handle{cursor:grab;color:var(--sepia-light);padding-right:6px;user-select:none;font-size:14px;}
+
+.empty{text-align:center;padding:32px;color:var(--muted);font-size:13px;opacity:.7;}
+.exp-count{font-size:11px;color:var(--muted);letter-spacing:.1em;text-align:center;margin-bottom:12px;}
+
+/* ボタン */
+.btn-dl{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;
+  padding:13px;background:var(--blood);color:#f5ede0;
+  font-family:'Shippori Mincho',serif;font-size:13px;letter-spacing:.2em;
+  border:none;border-radius:2px;cursor:pointer;transition:all .2s;
+  box-shadow:0 2px 12px rgba(120,30,30,.4);}
+.btn-dl:hover{background:var(--blood-light);transform:translateY(-1px);}
+.btn-dl:disabled{background:var(--sepia-light);cursor:not-allowed;transform:none;box-shadow:none;opacity:.5;}
+.btn-reset{font-size:11px;color:var(--muted);background:none;border:none;cursor:pointer;
+  letter-spacing:.08em;text-decoration:underline;text-underline-offset:3px;opacity:.7;transition:opacity .2s;}
+.btn-reset:hover{opacity:1;}
+.foot-row{display:flex;justify-content:space-between;align-items:center;margin-top:12px;}
+
+.spin{width:13px;height:13px;border:2px solid var(--sepia-light);border-top-color:var(--sepia-dark);
+  border-radius:50%;animation:rot .7s linear infinite;flex-shrink:0;}
+@keyframes rot{to{transform:rotate(360deg)}}
+
+/* トースト */
+.toast-wrap{position:fixed;top:16px;right:16px;z-index:999;display:flex;flex-direction:column;gap:7px;pointer-events:none;}
+.toast{padding:9px 14px;border-radius:2px;font-size:12px;font-family:'Noto Serif JP',serif;
+  pointer-events:none;animation:fi .25s ease;min-width:220px;
+  display:flex;align-items:center;gap:8px;box-shadow:0 4px 20px rgba(0,0,0,.3);}
+.toast.ok{background:#e8f5e9;border:1px solid rgba(50,120,50,.4);color:#2a6020;}
+.toast.err{background:#fdecea;border:1px solid rgba(120,30,30,.4);color:var(--blood);}
+.toast.loading{background:#fdf8f0;border:1px solid rgba(139,111,71,.35);color:var(--muted);}
+.toast.fade{animation:fadeout .4s ease forwards;}
+@keyframes fi{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+@keyframes fadeout{to{opacity:0;transform:translateX(10px)}}
+
+.footer{text-align:center;color:rgba(180,140,80,.28);font-size:10px;letter-spacing:.2em;margin-top:32px;}
+
+/* ─── スマホ対応 ─── */
+@media(max-width:640px){
+  .page{padding:20px 10px 50px;}
+  h1{font-size:22px;letter-spacing:.06em;}
+  .sub{font-size:9px;letter-spacing:.12em;}
+  .card{padding:18px 14px;}
+  .drop-zone{padding:26px 14px;}
+  .drop-main{font-size:13px;}
+  .sort-bar{gap:6px;}
+  .sort-bar select,.sort-bar button{font-size:10px;padding:4px 7px;}
+  table.pivot{font-size:11px;}
+  table.pivot thead tr.grp th{font-size:9px;padding:4px 6px;}
+  table.pivot thead tr.col-hdr th{font-size:10px;padding:5px 8px;}
+  table.pivot tbody td{padding:5px 8px;}
+  table.pivot tbody td:first-child{min-width:110px;max-width:150px;font-size:11px;}
+  .toast-wrap{top:8px;right:8px;}
+  .toast{min-width:170px;font-size:11px;}
+  .btn-dl{font-size:12px;padding:11px;}
+}
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="header">
+    <div class="ornament-row">
+      <div class="orn-line"></div><span class="orn-sym">✦</span><div class="orn-line"></div>
+    </div>
+    <h1>探索者記録簿</h1>
+    <p class="sub">Call of Cthulhu 6th Edition — Character Sheet Manager</p>
+  </header>
+
+  <div class="card">
+    <div class="sec-title">記録の登録</div>
+    <div class="drop-zone" id="dz">
+      <input type="file" id="file-input" accept=".txt" multiple>
+      <div class="drop-icon">📜</div>
+      <div class="drop-main">テキストファイルをドロップ</div>
+      <div class="drop-sub">またはクリックしてファイルを選択　／　複数同時可</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="sec-title">登録済み探索者</div>
+    <div class="exp-count" id="exp-count">— 登録なし —</div>
+    <div class="sort-bar" id="sort-bar" style="display:none">
+      <label>並び替え：</label>
+      <select id="sort-key">
+        <option value="">— 登録順 —</option>
+        <option value="名前">名前</option>
+        <option value="年齢">年齢</option>
+        <option value="身長">身長</option>
+        <option value="体重">体重</option>
+        <option value="STR">STR</option><option value="CON">CON</option>
+        <option value="POW">POW</option><option value="DEX">DEX</option>
+        <option value="APP">APP</option><option value="SIZ">SIZ</option>
+        <option value="INT">INT</option><option value="EDU">EDU</option>
+        <option value="HP">HP</option><option value="MP">MP</option>
+        <option value="DB">DB</option>
+        <option value="SAN値">SAN</option>
+        <option value="所持金">所持金</option>
+      </select>
+      <select id="sort-dir">
+        <option value="desc">降順 ▼</option>
+        <option value="asc">昇順 ▲</option>
+      </select>
+      <button onclick="applySort()">適用</button>
+      <button onclick="resetSort()">リセット</button>
+      <span style="font-size:10px;color:var(--muted);margin-left:4px">☰ 行をドラッグして並び替え可</span>
+    </div>
+    <div id="tbl-area"><div class="empty">まだ探索者が登録されていません</div></div>
+    <div class="foot-row">
+      <button class="btn-reset" onclick="resetAll()">データをリセット</button>
+      <span></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <button class="btn-dl" id="btn-dl" disabled onclick="downloadXlsx()">
+      <span>📋</span><span>Excelファイルをダウンロード</span>
+    </button>
+  </div>
+
+  <div class="footer">— BBQ　KOKONOSE REN —</div>
+</div>
+<div class="toast-wrap" id="toast-wrap"></div>
+
+<script>
+// ══════════════════════════════════════════════
+// 定数
+// ══════════════════════════════════════════════
+const STAT_KEYS = ['STR','CON','POW','DEX','APP','SIZ','INT','EDU','HP','MP'];
+
+// 括弧付きになりうる基本名（1つ目は専用列、2つ目以降は「その他」列へ）
+const PAREN_BASE_SKILLS = ['製作','母国語','芸術','操縦','科学','専門','運転'];
+
+// 標準技能一覧（英語は含めない → その他へ）
+const STANDARD_SKILLS = [
+  '回避','キック','組み付き','こぶし（パンチ）','頭突き','投擲','マーシャルアーツ',
+  '拳銃','サブマシンガン','ショットガン','マシンガン','ライフル',
+  '応急手当','鍵開け','隠す','隠れる','聞き耳','忍び歩き',
+  '写真術','精神分析','追跡','登攀','図書館','目星',
+  '運転','機械修理','重機械操作','乗馬','水泳',
+  '製作','操縦','跳躍','電気修理','ナビゲート','変装',
+  '言いくるめ','信用','説得','値切り','母国語',
+  '医学','オカルト','化学','クトゥルフ神話','芸術','経理',
+  '考古学','コンピューター','心理学','人類学','生物学',
+  '地質学','電子工学','天文学','博物学','物理学','法律',
+  '薬学','歴史'
+];
+
+const BASE_HEADERS = [
+  '名前','年齢','身長(cm)','体重(kg)',
+  'STR','CON','POW','DEX','APP','SIZ','INT','EDU',
+  'HP','MP','DB','SAN値','所持金',
+  ...STANDARD_SKILLS,
+  'その他'
+];
+
+const COL_GROUPS = [
+  {label:'基本情報',  cols:['名前','年齢','身長(cm)','体重(kg)']},
+  {label:'能力値',    cols:['STR','CON','POW','DEX','APP','SIZ','INT','EDU']},
+  {label:'その他能力',cols:['HP','MP','DB','SAN値','所持金']},
+  {label:'戦闘技能',  cols:['回避','キック','組み付き','こぶし（パンチ）','頭突き','投擲','マーシャルアーツ','拳銃','サブマシンガン','ショットガン','マシンガン','ライフル']},
+  {label:'探索技能',  cols:['応急手当','鍵開け','隠す','隠れる','聞き耳','忍び歩き','写真術','精神分析','追跡','登攀','図書館','目星']},
+  {label:'行動技能',  cols:['運転','機械修理','重機械操作','乗馬','水泳','製作','操縦','跳躍','電気修理','ナビゲート','変装']},
+  {label:'交渉技能',  cols:['言いくるめ','信用','説得','値切り','母国語']},
+  {label:'知識技能',  cols:['医学','オカルト','化学','クトゥルフ神話','芸術','経理','考古学','コンピューター','心理学','人類学','生物学','地質学','電子工学','天文学','博物学','物理学','法律','薬学','歴史']},
+  {label:'その他',    cols:['その他']},
+];
+
+// ══════════════════════════════════════════════
+// 状態
+// ══════════════════════════════════════════════
+let explorers    = [];
+let displayOrder = [];
+
+// ══════════════════════════════════════════════
+// 括弧付き技能の分解
+// ══════════════════════════════════════════════
+function splitSkillName(name) {
+  const m = name.match(/^(.+?)[（(](.+?)[）)]\s*$/);
+  if (m && PAREN_BASE_SKILLS.includes(m[1])) return {base:m[1], sub:m[2]};
+  return {base:name, sub:null};
+}
+
+// ══════════════════════════════════════════════
+// 所持金パーサー（漢字単位 → 数値）
+// ══════════════════════════════════════════════
+function parseMoney(raw) {
+  if (!raw) return null;
+  const s = raw.trim();
+  // 空・「借金:」系は null
+  if (s === '' || /^借金/.test(s) || s === '-') return null;
+  // 数字と漢字単位だけからなる文字列かチェック
+  if (!/[\d０-９万億兆千百十]/.test(s)) return null;
+  // 全角数字を半角に
+  let t = s.replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0)-0xFEE0))
+           .replace(/,/g,'').replace(/\s/g,'');
+  // 単位変換
+  const units = [['兆',1e12],['億',1e8],['千万',1e7],['百万',1e6],
+                 ['十万',1e5],['万',1e4],['千',1e3],['百',1e2],['十',10]];
+  let total = 0, rest = t;
+  for (const [u,v] of units) {
+    const idx = rest.indexOf(u);
+    if (idx < 0) continue;
+    const num = parseFloat(rest.slice(0,idx)) || 1;
+    total += num * v;
+    rest = rest.slice(idx+u.length);
+  }
+  if (rest !== '') {
+    const n = parseFloat(rest);
+    if (!isNaN(n)) total += n;
+  }
+  return total > 0 ? total : (parseFloat(t.replace(/[^\d.]/g,'')) || null);
+}
+
+// ══════════════════════════════════════════════
+// テキストパーサー
+// ══════════════════════════════════════════════
+function parseText(text) {
+  const find = (re, g=1) => { const m=text.match(re); return m?m[g].trim():''; };
+
+  // 名前: "篠宮　美怜 (しのみや　みれい)" → "しのみや みれい／篠宮 美怜"
+  const rawName = find(/名前:\s*(.+)/);
+  let formattedName = rawName;
+  const nm = rawName.match(/^(.+?)\s*[（(](.+?)[）)]\s*$/);
+  if (nm) {
+    const kanji = nm[1].replace(/[\s　]+/g,' ').trim();
+    const kana  = nm[2].replace(/[\s　]+/g,' ').trim();
+    formattedName = `${kana}／${kanji}`;
+  }
+
+  const moneyRaw = find(/現在の所持金:\s*([^\n]+)/);
+
+  const d = {
+    name:   formattedName,
+    age:    find(/年齢:\s*(\d+)/),
+    height: find(/身長:\s*([\d.]+)/),
+    weight: find(/体重:\s*([\d.]+)/),
+    stats:{}, skills:{},
+    所持金: parseMoney(moneyRaw),
+    DB:    find(/^DB\s+([+\-]?[\w+\-]+)/m),
+    現在SAN値:'',
+    otherSkills:[],
+  };
+
+  for (const s of STAT_KEYS) {
+    const m = text.match(new RegExp(`^${s}\\s+(\\d+)`,'m'));
+    if (m) d.stats[s] = parseInt(m[1]);
+  }
+  const msan = text.match(/現在SAN値\s+(\d+)\s*\//);
+  if (msan) d.現在SAN値 = parseInt(msan[1]);
+
+  // 技能値セクション
+  const sec = text.match(/【技能値】([\s\S]+?)(?:【戦闘・武器|【所持品)/);
+  if (sec) {
+    const parenFirst = {};
+    for (const line of sec[1].split('\n')) {
+      const m = line.match(/^(.+?)\s{2,}(\d+)\s+\d+\s+\d+\s+\d+\s+\d+\s+\d+\s*$/);
+      if (!m) continue;
+      const raw = m[1].trim();
+      if (!raw || raw === '技能名') continue;
+      const val = parseInt(m[2]);
+      const {base, sub} = splitSkillName(raw);
+
+      if (sub !== null) {
+        // 括弧付き：1つ目は標準欄、2つ目以降はその他
+        if (!parenFirst[base]) {
+          d.skills[base] = {val, sub};
+          parenFirst[base] = true;
+        } else {
+          d.otherSkills.push({label:`${base}(${sub})`, val});
+        }
+      } else if (STANDARD_SKILLS.includes(base)) {
+        d.skills[base] = val;
+      } else {
+        // 一覧にない技能（英語など）→ その他
+        d.otherSkills.push({label:base, val});
+      }
+    }
+  }
+  return d;
+}
+
+// ══════════════════════════════════════════════
+// 色判定
+// ══════════════════════════════════════════════
+function statFillRgb(key, val) {
+  // テンプレートの条件付き書式と完全一致:
+  // 通常能力値: 18以上→FFC7CE背景+9C0006赤字 / 17→9C0006赤字のみ（背景なし）
+  // EDU: 21以上→FFC7CE+赤字 / 19-20→赤字のみ
+  if (key==='EDU') {
+    if (val===19||val===20) return {bg:null, font:'9C0006'};   // 赤字のみ
+    if (val>=21)            return {bg:'FFC7CE', font:'9C0006'}; // 濃ピンク+赤字
+  } else {
+    if (val===17) return {bg:null, font:'9C0006'};   // 赤字のみ
+    if (val>=18)  return {bg:'FFC7CE', font:'9C0006'}; // 濃ピンク+赤字
+  }
+  return null;
+}
+function statTdCls(key, val) {
+  // テンプレート準拠: 17/EDU19-20→赤字のみ(hl), 18+/EDU21+→FFC7CE背景+赤字(hd)
+  if (key==='EDU') {
+    if (val===19||val===20) return 'hl';
+    if (val>=21)            return 'hd';
+  } else {
+    if (val===17) return 'hl';
+    if (val>=18)  return 'hd';
+  }
+  return '';
+}
+
+// ══════════════════════════════════════════════
+// 並び替え
+// ══════════════════════════════════════════════
+function applySort() {
+  const key = document.getElementById('sort-key').value;
+  const dir = document.getElementById('sort-dir').value;
+  if (!key) { resetSort(); return; }
+  displayOrder.sort((ai, bi) => {
+    const a=explorers[ai], b=explorers[bi];
+    let va, vb;
+    if (key==='名前')       {va=a.name||'';vb=b.name||'';}
+    else if (key==='年齢')  {va=parseInt(a.age)||0;vb=parseInt(b.age)||0;}
+    else if (key==='身長')  {va=parseFloat(a.height)||0;vb=parseFloat(b.height)||0;}
+    else if (key==='体重')  {va=parseFloat(a.weight)||0;vb=parseFloat(b.weight)||0;}
+    else if (key==='DB')    {va=a.DB||'';vb=b.DB||'';}
+    else if (key==='所持金'){va=a.所持金??-1;vb=b.所持金??-1;}
+    else if (key==='SAN値'){va=a.現在SAN値||0;vb=b.現在SAN値||0;}
+    else if (STAT_KEYS.includes(key)){va=a.stats[key]??-1;vb=b.stats[key]??-1;}
+    else {va=0;vb=0;}
+    if (va<vb) return dir==='asc'?-1:1;
+    if (va>vb) return dir==='asc'?1:-1;
+    return 0;
+  });
+  renderTable();
+}
+function resetSort() {
+  displayOrder = [...Array(explorers.length).keys()];
+  document.getElementById('sort-key').value='';
+  document.getElementById('sort-dir').value='desc';
+  renderTable();
+}
+
+// ══════════════════════════════════════════════
+// テーブルレンダリング
+// ══════════════════════════════════════════════
+function renderTable() {
+  const area    = document.getElementById('tbl-area');
+  const countEl = document.getElementById('exp-count');
+  const sortBar = document.getElementById('sort-bar');
+
+  if (!explorers.length) {
+    area.innerHTML='<div class="empty">まだ探索者が登録されていません</div>';
+    countEl.textContent='— 登録なし —';
+    sortBar.style.display='none';
+    return;
+  }
+  countEl.textContent=`${explorers.length} 名の探索者が記録されています`;
+  sortBar.style.display='flex';
+
+  // グループ先頭列セット
+  const grpFirstCols = new Set();
+  for (const g of COL_GROUPS) {
+    const valid = g.cols.filter(c=>BASE_HEADERS.includes(c));
+    if (valid.length) grpFirstCols.add(valid[0]);
+  }
+
+  // グループ行
+  let grpRow='';
+  for (const g of COL_GROUPS) {
+    const valid = g.cols.filter(c=>BASE_HEADERS.includes(c));
+    if (!valid.length) continue;
+    grpRow += `<th colspan="${valid.length}">${g.label}</th>`;
+  }
+
+  // 列ヘッダー行
+  let colHdrRow='';
+  for (const h of BASE_HEADERS) {
+    const cls = grpFirstCols.has(h)?' class="grp-border"':'';
+    colHdrRow += `<th${cls}>${h}</th>`;
+  }
+
+  // データ行（ドラッグハンドル付き）
+  let dataRows='';
+  const order = displayOrder.length===explorers.length
+    ? displayOrder : [...Array(explorers.length).keys()];
+
+  for (const idx of order) {
+    const e = explorers[idx];
+    const tds = BASE_HEADERS.map((h, ci) => {
+      const gb = grpFirstCols.has(h);
+      let val='', tdCls='';
+
+      if (h==='名前'){
+        // ドラッグハンドルを名前セルの先頭に埋め込む
+        val = `<span class="drag-handle" title="ドラッグして並び替え">☰</span>${e.name||''}`;
+        return `<td data-col="名前" style="cursor:default">${val}</td>`;
+      }
+      else if (h==='年齢')         val=e.age||'';
+      else if (h==='身長(cm)')     val=e.height||'';
+      else if (h==='体重(kg)')     val=e.weight||'';
+      else if (h==='DB')           val=e.DB||'';
+      else if (h==='SAN値')    val=e.現在SAN値!==''?e.現在SAN値:'';
+      else if (h==='所持金') val=e.所持金!=null?e.所持金.toLocaleString():'';
+      else if (h==='HP'){
+        const v=e.stats['HP']; val=v??''; tdCls=v!=null?statTdCls('HP',v):'';
+      }
+      else if (h==='MP'){const v=e.stats['MP'];val=v??'';tdCls=v!=null?statTdCls('MP',v):'';}
+      else if (STAT_KEYS.includes(h)){
+        const v=e.stats[h]; val=v??''; tdCls=v!=null?statTdCls(h,v):'';
+      }
+      else if (h==='その他'){
+        if (e.otherSkills.length){
+          val = e.otherSkills.map(o=>`${o.val}　${o.label}`).join('<br>');
+          tdCls='other-td';
+        }
+      }
+      else {
+        const entry=e.skills[h];
+        if (entry==null){val='';}
+        else if (typeof entry==='object'){
+          val=`${entry.val}　${entry.sub}`;
+          tdCls='val-cell';
+        } else {val=entry;}
+      }
+
+      const classes=[gb?'grp-border':'', tdCls].filter(Boolean).join(' ');
+      const clsAttr=classes?` class="${classes}"`:' ';
+      return `<td${clsAttr}>${val}</td>`;
+    }).join('');
+    dataRows+=`<tr draggable="true" data-idx="${idx}">${tds}</tr>`;
+  }
+
+  area.innerHTML=`
+    <div class="tbl-wrap">
+      <table class="pivot" id="pivot-tbl">
+        <thead>
+          <tr class="grp">${grpRow}</tr>
+          <tr class="col-hdr">${colHdrRow}</tr>
+        </thead>
+        <tbody>${dataRows}</tbody>
+      </table>
+    </div>`;
+
+  initDragSort();
+}
+
+// ══════════════════════════════════════════════
+// ドラッグ並び替え
+// ══════════════════════════════════════════════
+function initDragSort() {
+  const tbody = document.querySelector('#pivot-tbl tbody');
+  if (!tbody) return;
+  let draggingEl = null;
+
+  tbody.addEventListener('dragstart', e => {
+    draggingEl = e.target.closest('tr');
+    if (!draggingEl) return;
+    draggingEl.classList.add('dragging');
+    e.dataTransfer.effectAllowed = 'move';
+  });
+  tbody.addEventListener('dragover', e => {
+    e.preventDefault();
+    const tr = e.target.closest('tr');
+    if (!tr || tr===draggingEl) return;
+    document.querySelectorAll('#pivot-tbl tbody tr').forEach(r=>r.classList.remove('drag-over'));
+    tr.classList.add('drag-over');
+  });
+  tbody.addEventListener('drop', e => {
+    e.preventDefault();
+    const target = e.target.closest('tr');
+    if (!target||!draggingEl||target===draggingEl) return;
+    const fromIdx = parseInt(draggingEl.dataset.idx);
+    const toIdx   = parseInt(target.dataset.idx);
+    const fromPos = displayOrder.indexOf(fromIdx);
+    const toPos   = displayOrder.indexOf(toIdx);
+    if (fromPos<0||toPos<0) return;
+    displayOrder.splice(fromPos,1);
+    displayOrder.splice(toPos,0,fromIdx);
+    renderTable();
+  });
+  tbody.addEventListener('dragend', () => {
+    document.querySelectorAll('#pivot-tbl tbody tr').forEach(r=>{
+      r.classList.remove('dragging','drag-over');
+    });
+    draggingEl=null;
+  });
+}
+
+// ══════════════════════════════════════════════
+// Excel生成（テンプレートベース方式）
+// ══════════════════════════════════════════════
+
+// テンプレートxlsxのBase64（探索者表テンプレート.xlsx）
+const TMPL_B64 = `UEsDBBQABgAIAAAAIQBi7p1oXgEAAJAEAAATAAgCW0NvbnRlbnRfVHlwZXNdLnhtbCCiBAIooAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACslMtOwzAQRfdI/EPkLUrcskAINe2CxxIqUT7AxJPGqmNbnmlp/56J+xBCoRVqN7ESz9x7MvHNaLJubbaCiMa7UgyLgcjAVV4bNy/Fx+wlvxcZknJaWe+gFBtAMRlfX41mmwCYcbfDUjRE4UFKrBpoFRY+gOOd2sdWEd/GuQyqWqg5yNvB4E5W3hE4yqnTEOPRE9RqaSl7XvPjLUkEiyJ73BZ2XqVQIVhTKWJSuXL6l0u+cyi4M9VgYwLeMIaQvQ7dzt8Gu743Hk00GrKpivSqWsaQayu/fFx8er8ojov0UPq6NhVoXy1bnkCBIYLS2ABQa4u0Fq0ybs99xD8Vo0zL8MIg3fsl4RMcxN8bZLqej5BkThgibSzgpceeRE85NyqCfqfIybg4wE/tYxx8bqbRB+QERfj/FPYR6brzwEIQycAhJH2H7eDI6Tt77NDlW4Pu8ZbpfzL+BgAA//8DAFBLAwQUAAYACAAAACEAtVUwI/QAAABMAgAACwAIAl9yZWxzLy5yZWxzIKIEAiigAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAKySTU/DMAyG70j8h8j31d2QEEJLd0FIuyFUfoBJ3A+1jaMkG92/JxwQVBqDA0d/vX78ytvdPI3qyCH24jSsixIUOyO2d62Gl/pxdQcqJnKWRnGs4cQRdtX11faZR0p5KHa9jyqruKihS8nfI0bT8USxEM8uVxoJE6UchhY9mYFaxk1Z3mL4rgHVQlPtrYawtzeg6pPPm3/XlqbpDT+IOUzs0pkVyHNiZ9mufMhsIfX5GlVTaDlpsGKecjoieV9kbMDzRJu/E/18LU6cyFIiNBL4Ms9HxyWg9X9atDTxy515xDcJw6vI8MmCix+o3gEAAP//AwBQSwMEFAAGAAgAAAAhAP0c7EUfAwAAqgYAAA8AAAB4bC93b3JrYm9vay54bWykVc1u00AQviPxDmbvjn9qO47VBDlNLCoBqqBQiUu1sTf1qvau2d00qSokRIQEF96BSsCJExx4nyDgMZi14/6QSwEr2fV6nG++mflmsn13URbGCRGSctZHTsdGBmEpzyg76qMn+4kZIkMqzDJccEb66JRIdHdw+9b2nIvjCefHBgAw2Ue5UlVkWTLNSYllh1eEgWXKRYkVHMWRJStBcCZzQlRZWK5tB1aJKUMNQiRugsGnU5qSEU9nJWGqARGkwAroy5xWskUr05vAlVgczyoz5WUFEBNaUHVagyKjTKPdI8YFnhQQ9sLxjYWATwBfx4bFbT2BacNVSVPBJZ+qDkBbDemN+B3bcpxrKVhs5uBmSJ4lyAnVNbxgJYJ/ZBVcYAWXYI7932gOSKvWSgTJ+0c0/4KbiwbbU1qQp410DVxVD3GpK1Ugo8BSjTOqSNZHXTjyObn2QMyq4YwWYHV7PbeHrMGFnPeEAeonDdZ+TuXBWuf6JdBEXCgiGFZkhzMFElyH9L9yq7F3cg7iNh6R5zMqCPQUSAvChBWnEZ7IPaxyYyaKJnkSui3rZDyVnYKekA4jyrLDrh2Ofc93t+xeMN6yVsu3q1efV8sPq+X71fLLavnGuqJbvNkkf6FcnOqcWJCUhnhz/2eCgL+IWnXuKWHA/e7oPlToMT6BenlQIAii7uddqEh4eDYc7gS+0x2ZsR90TS9MQjMM49j0/HAcePFOEtrxCwhDBFHK8UzlaxFo0AZww/QAL1qLY0czml0SOEuSYGscDodmPPJc0/PAU89LfDOMu0EwGgVJ0gV3EKoed08pmctLueijsTigLOPzPgKFn7b3ju/CcV5bDmimcpiuPRh67bN7hB7lQLcb9nRjCFez6qMze32ZsI/0YpsJXPXS2mo21hU69VAFWvVusLoRfrw7//n1/NfL19+/vfz18ROMcT15dYodZIhIOxO7mVPXsP19RqaUkUyrH9CunNaYh4uClZ3DhOouGGGFJ1gS3WApLh638DYa/OH7TuxEw2eOu21dgQS5XHcHGKluP9g0S7tm1v7NDH4DAAD//wMAUEsDBBQABgAIAAAAIQCBPpSX8wAAALoCAAAaAAgBeGwvX3JlbHMvd29ya2Jvb2sueG1sLnJlbHMgogQBKKAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACsUk1LxDAQvQv+hzB3m3YVEdl0LyLsVesPCMm0KdsmITN+9N8bKrpdWNZLLwNvhnnvzcd29zUO4gMT9cErqIoSBHoTbO87BW/N880DCGLtrR6CRwUTEuzq66vtCw6acxO5PpLILJ4UOOb4KCUZh6OmIkT0udKGNGrOMHUyanPQHcpNWd7LtOSA+oRT7K2CtLe3IJopZuX/uUPb9gafgnkf0fMZCUk8DXkA0ejUISv4wUX2CPK8/GZNec5rwaP6DOUcq0seqjU9fIZ0IIfIRx9/KZJz5aKZu1Xv4XRC+8opv9vyLMv072bkycfV3wAAAP//AwBQSwMEFAAGAAgAAAAhAOleLVkzBwAAQh8AABgAAAB4bC93b3Jrc2hlZXRzL3NoZWV0MS54bWysWW1zm0YQ/t6Z/geG7xECDrA0ljNSHLdp7CS1naTpN4xOFhNeFDj5JZ3+9+6BFtBqI6FMO6m9knf37p59nuOOPX35lCbGgyzKOM8mpj0YmobMonweZ/cT8+PtxYsT0yhVmM3DJM/kxHyWpfny7NdfTh/z4mu5lFIZkCErJ+ZSqdXYsspoKdOwHOQrmcFfFnmRhgo+FvdWuSpkOK+C0sRyhkPfSsM4M+sM46JPjnyxiCN5nkfrVGaqTlLIJFQw/3IZr0rMlkZ90qVh8XW9ehHl6QpS3MVJrJ6rpKaRRuM391lehHcJrPvJFmFkPBXwz4H/XRym+n5npDSOirzMF2oAma16zrvLH1kjK4yaTLvr75XGFlYhH2JdwDaV83NTsr0ml9Mmc38ymd8k03AV43U8n5j/DDf/vYDftv4xbH/g3/41z07nMVRYr8oo5GJiTu3x7IttWmenFYE+xfKx7NiGCu9uZCIjJWEQ2zS+53l6E4W6dqNR5+M7Tcik/lJz+C7Pv+pkbyBsCMOuwkwaTzcrYEKV57k1Vb66lAv1SiYQP/sICIWRih/kBwiZmHe5Unl6Hd8vVSUZBd8tivy7zKpJV3PTq9EDTEzItXGtc2ySwsTLb9V6Z/VaSVg9iJ4FDl4HTmEym0AwNUhsIDfkFygOjgk2xFoNwl0b0b6oFP2hMOZyEa4TdZ0//i71qgEuAXXWQhnPn89lGYFCAdRBNaEoTyAD/DTSWO80ILDwqfr9GM/VcmIKMThxnaFrO55pROsSwPxc/6VCoomElVaR8HsTadsD3xdD/0AgrLMKhEli4MlA2IcDYT71XP0mcjQY9Qi0A4wEYzOm4w0OzNOGLbceD4zjlmgD0+tQMDD0AJyw49d4gtGEDIIDUVg/B4wWzeFJnwI2FeyU8MBwWDsHjOMgcaDc9fraujvDgduLalh5XbEjhwWu1MO2pOk9LNLGaWljjwZeL3CRPE6HPF5PZSF7nA57xGB/aVzkjzYQo+AQx13kjzb6EdVF2mjjSOUjfdyO9g8sC0vvdkrfb7twsfTa6Lk2rLjbqXjP0bDgbqdo/TZEgaXTRr+JCqybNo4rgsD6aQM3Q6fD6lI966c1JN6z+4tmF+/sBH4/bQjcCrTRUrXPI0AgHUSnpj1RxtqKzkPg+HVjmUWrawey6KNGH9hQ2uJolnjIEm0gan6v55+HbNFGG3rg2eIhUbRxHMc8ZIc2mgH3EspDUnhH7/EeCl0bOFq3snt47CErtPHTavCQFdo4EipkhNdhRL8tx0dGaOO4UX1khDYwtN9hykdaaGMT6nYf5L2E4CNDtHHk3JEpfu+niI/bhjZaARw4APrIK7/3KS7Akmij2cp7nW4DLEnQQWT/wzFAJIKjd8MAea+NzUR9u3Mc21QRRthVj1VfIqrryXmowrPTIn804N6sr01wr4K3EPZYJ9aXEQdoUqdoric/uJ3AtUQnmeosEGcaEF3CVfDhbHhqPcAdKNp4wJ2MetjbHq92PZxtj/NdD3fb4/Wuh9j2uNj18LY9ftv18Lc9ft/1CLY93ux6nGx7/LHrMdr2eMsgRkC9ZFwIqlfMXAkk75gsBPn3jAuB/gMzEEH2T8aFQHvNDESme8O4kIFuGRcy0EfGhRTxE+NCqviZcSFl/GvXxSFlhHczVBsOKePfjAup0ZQRoUOKNGVk6BB8p5wQCcBTRooOQXjKiNEhEE8ZOToE4ykjSIeAPGUk6RKUp4woXQLzlJGlS3FmhOlSnBlluhRnRpouxZnRpktxZsTpUpwZdboUZ0aeLsWZ0aegODMCFRRnRqGC4sxIVFCcGY0KijMjUkFxZlQqKM6MTAXFmdGpIDjPGJ0KgvOM0alHn6iMTj2C84zRqUdwnjE69QjOM+6xSXCeMTr1CM4zRqcewXnG6NQjOM8YnXoUZ0anHsWZ0alPcWZ06lOcGZ36FGdGpz7FmdGpT3FmdOpTnBmd+hRnRqc+xZnRqU9xZnTqU5wZnQYUZ0anAcWZ0WlAcd7oFI7kzWE0aHG24NyL7+brg3C4VvlFnChZdNslcJZl+y6jH/Zd4PX/agmdPhVH8Ip/kWdKN0Y2b+Czeaz7bGFS9wAUNAmxdfDaHr+1h+LEC3zjyh5fbWw4RUeL63UiDfW8gpc7EfRO3pSmMX9a6LywvFUR5wV03apDPDQNi1DlcBiX39ZhAtG6f7hOwjMbCoY2HMirnPtzw9rb3PBhT24gzG5uuGww69UtjD0wXNrjy35Lh7NQOz24brXTu5PqUULXqLN4YGIzQTT0Aex/mvWtc6BOcKlsJwtXsx9jqc98/We1Cu/lVVjcx1lpJNDU0t0iuL4VdTupsqFRVn0LENXNL/y0hF6yBKbAKwATiJoD9esPQOFYN27l/HVR5AV0nbofmzaZrpTxzh6/t43rurdoZOv0ThY3QEA5n5a38qlqAeqOGEloNd3vs/8AAAD//wMAUEsDBBQABgAIAAAAIQAwD4hr7QYAAN4dAAATAAAAeGwvdGhlbWUvdGhlbWUxLnhtbOxZS28bNxC+F+h/IPaeWLIlxzYiB5YsJW3ixLCVFDlSu9QuY+5yQVK2dSuSY4ECRdOilwK99VC0DZAAvaS/xm2KNgXyFzokV6ulRfmVBH1FB3sf3wznzRnu1WuHKUP7REjKs1ZQv1wLEMlCHtEsbgV3+71LKwGSCmcRZjwjrWBMZHBt/f33ruI1lZCUIKDP5BpuBYlS+drCggzhMZaXeU4yeDfkIsUKbkW8EAl8AHxTtrBYqy0vpJhmAcpwCmzvDIc0JKivWQbrE+ZdBreZkvpByMSuZk0cCoON9uoaIceywwTax6wVwDoRP+iTQxUghqWCF62gZn7BwvrVBbxWEDE1h7ZC1zO/gq4giPYWzZoiHpSL1nuN1SubJX8DYGoW1+12O916yc8AcBiCplaWKs9Gb6XenvCsgOzlLO9OrVlruPgK/6UZmVfb7XZztZDFMjUge9mYwa/Ulhsbiw7egCy+OYNvtDc6nWUHb0AWvzyD711ZXW64eANKGM32ZtDaob1ewb2EDDm74YWvAHylVsCnKIiGMrr0EkOeqXmxluIHXPQAoIEMK5ohNc7JEIcQxR2cDgTFegG8RnDljX0UyplHei0kQ0Fz1Qo+zDFkxJTfq+ffv3r+FL16/uTo4bOjhz8dPXp09PBHy8shvIGzuEr48tvP/vz6Y/TH029ePv7Cj5dV/K8/fPLLz5/7gZBBU4lefPnkt2dPXnz16e/fPfbANwQeVOF9mhKJbpMDtMNT0M0YxpWcDMT5KPoJpg4FToC3h3VXJQ7w9hgzH65NXOPdE1A8fMDroweOrLuJGCnqWflmkjrALc5ZmwuvAW7qtSoW7o+y2L+4GFVxOxjv+9bu4MxxbXeUQ9WcBKVj+05CHDG3Gc4UjklGFNLv+B4hHu3uU+rYdYuGgks+VOg+RW1MvSbp04ETSFOiGzQFv4x9OoOrHdts3UNtznxab5J9FwkJgZlH+D5hjhmv45HCqY9lH6esavBbWCU+IXfHIqziulKBp2PCOOpGREofzR0B+lacfhNDvfK6fYuNUxcpFN3z8byFOa8iN/leJ8Fp7pWZZkkV+4HcgxDFaJsrH3yLuxmi78EPOJvr7nuUOO4+vRDcpbEj0jRA9JuR8PjyOuFuPo7ZEBNTZaCkO5U6pdlJZZtRqNvvyvZkH9uATcyXPDeOFet5uH9hid7Eo2ybQFbMblHvKvS7Ch385yv0vFx+83V5WoqhSk97bdN5p3Mb7yFlbFeNGbklTe8tYQOKevDQDAVmMiwHsTyBy6LNd3CxwIYGCa4+oirZTXAOfXvdjJGxLFjHEuVcwrxoHpuBlhzjbUZUCq27mTabeg6xlUNitcUj+3ipOm+WbMz0GZuZdrLQkmZw1sWWrrzeYnUr1VyzuarVjWimKDqqlSqDD2dVg4elNaGzQdAPgZWXYezXssO8gxmJtN3tLD5xi176Lbmo0NoqkuCIWBc5jyuuqxvfTUJoEl0e153PmtVAOV0IExaTcfXCRp4wmBpZp92xbGJZNbdYhg5awWpzsRmgEOetYAiTLlymOThN6l4QsxiOi0IlbNSemosm2qYar/qjqg6HFzaRZqLKSeNcSLWJZWJ9aF4VrmKZmcuN/IvNhg62N6OADdQLSLG0AiHyt0kBdnRdS4ZDEqqqsytPzLGFARSVkI8UEbtJdIAGbCR2MLgfbKr1iaiEAwuT0PoGTte0tc0rt7YWda16pmVw9jlmeYKLaqlPZyYZZ+Em30oZzJ2V1ogHunllN8qdXxWd8W9KlWoY/89U0dsBnCAsRdoDIRzuCox0vrYCLlTCoQrlCQ17As69TO2AaIETWngNxocjZvNfkH393+ac5WHSGgZBtUNjJChsJyoRhGxDWTLRdwqzerH1WJasYGQiqiKuzK3YA7JPWF/XwGVdgwOUQKibalKUAYM7Hn/ufZFBg1j3KP/UxsUm83l3d7252w7J0p+xlWhUin5lK1j1tzMnNxhTEc6yAcvpcrZizWi82Jy78+hWrdrP5HAOhPQf2P+oCJn9XqE31D7fgdqK4PODFR5BVF/SVQ0iSBdIezWAvsc+tMGkWdkViub0LXZB5bqQpRdpVM9p7LKJcpdzcvHkvuZ8xi4s7Ni6GkceU4Nnj6eobo8mc4hxjPnQVf0WxQcPwNGbcOo/YvbrlMzhzuRBvi1MdA14NC4umbQbro06PcPYJmWHDBGNDifzx7FBo/jYUzY2gDYjEgRaSbjkGxpcQh2YBandLUvixdOJSwqzMpTsktgcqPkYwPexQmQ92pmVdTNntdZXE0ux7HVMdgbhWeYzmXfOOqvJ7KB4oqMuYDJ1eLLJCkuB8WYDD75wCgzDqf1eBZuOLSomZNf/AgAA//8DAFBLAwQUAAYACAAAACEA+vQLx7YDAAD5CgAADQAAAHhsL3N0eWxlcy54bWzMVt1u2zYUvh+wdyB4r+jHkiMZlovajoACHTAgGbBbWqJsohQpUHQqd9hN+g4D9ga7GVagAwYMeZsAvc0r7JCSbWVtsyS9WG8k8ujwO9/5FafP2oqjS6oaJkWK/RMPIypyWTCxTvEPF5kTY9RoIgrCpaAp3tEGP5t9+8200TtOzzeUagQQoknxRut64rpNvqEVaU5kTQV8KaWqiIatWrtNrSgpGnOo4m7geWO3IkzgDmFS5Q8BqYh6ta2dXFY10WzFONM7i4VRlU9erIVUZMWBauuHJEetP1YBatXeiJV+ZKdiuZKNLPUJ4LqyLFlOP6abuIlL8iMSID8NyY9cL7jje6ueiBS6il4ykz48m5ZS6Ablcit0igMgakIweSXka5GZT5DhXms2bd6gS8JBEmB3Ns0llwppSB1EzjcSQSraadxe/357/R7dXr+7ufrz5uqvm7dvb67+MDolqRjfdVoWxia/P1YxSIXRcg2tjtzR7PgpNkaW6oaoBsquZx8b2X12rfkG7DPOD8EZmTiAYDaFKtJUiQw2qF9f7GqIgoCC7+hbvf/QXiuy84Po4QcayVlhWKwXw9iHGGlm0uednCZJEvvjOI6TcOSHoY3wqldnoqAtLVI8Dq3NgRsm4payfYHnK6kKaPF9YZga6ESzKaelhvgptt6Yt5Y1PFdSa2iD2bRgZC0F4SaJ+xP9AmBzyvm5GQM/lnew2xKJbZVV+gXQg4Fi0r9fAq9+2eF1G4M/ROuwB7ARUH48LGrLA/4XnEakrvnuOWdrUVGTGhNAst+ijVTsDbhomsnG0eajLR/EGJp0GIgD486mKUpj7hEMcmBIYdrBTNcsN5x6iYnxV0cKvVakvqCtDeojGEJV3RO2z6bqU9Zs4UGpDer5TjUf6hKZiZjiD7/9+uHvX2C29rWFVlvGoWU/UcmAWbTH3gihbGC/n4TdyFXrVYqzLFl48DscTst/Dydoy771+yNZtjhdnH2++a2pr9ae+7/QM1YhK9rcEOzoOqQaKqqgJdlyfXH4mOLj+jtasG2VHLS+Z5dSW4gUH9edlp3IUNQvG/jtwRttFUvxT2fz02R5lgVO7M1jJxzRyEmi+dKJwsV8ucwSL/AWPw/uKV9wS7HXKhhAfjhpONxlVO9s7+L5UZbiweal+Q3Yv78LtIfck2DsPY98z8lGnu+EYxI78XgUOVnkB8txOD+LsmjAPXribcZzfb+7Fxny0USzinIm9rnaZ2gohSTB9h4njCs2E+7xzjr7BwAA//8DAFBLAwQUAAYACAAAACEA2F/wOEgDAABcCAAAFAAAAHhsL3NoYXJlZFN0cmluZ3MueG1sjFZdT9tWGL6ftP8Q+aq7WM12sU5TkqorncbFKBpUm3YXBReiEYfFZtrucnw68mlBFRJKw0KB0DWBAMOwUELwj3njY/uqf6EnMFXqec8+pMiSn+f9fPye9yR695f0QuRnLWukMnpM+eT2mBLR9GRmNqXPxZRHM199/LkSMcyEPptYyOhaTPlVM5S78Q8/iBqGGeG+uhFT5k1z8QtVNZLzWjph3M4sajpnHmey6YTJX7NzqrGY1RKzxrymmekF9dOxsc/UdCKlK5FkZkk3Y8qdO0pkSU/9tKTdfwfEo0YqHjXj3qrtFe2oasaj6gj5G319Gg52RDS42A9rvVvJ9EciMxxUw7x968c5xEzPfCsa3384KUJTD78TofEH34vQvakpEZqe+EGEJiZnROjB+CMR+gaFGv8SqdBohsQVUbC6QClYRyLhnz0B4g77z4AgQYFUgfwFZP3NZQHoU6AOUPLmsijGCF90/Q6RBGClGqueoFpoE+glWD2gu0D3wdoZvdInoh0rO2GJ4k7OgNaBxxgFcMA64E9sxLk/Rh3Twj9Y/EcA2garBbTGC0QKu5sst8eKZW9QRVLYZ2G9DOQpIp6/ALIhQ60KWGWRCEiT6xnkUGeeawNxWLctkdtb3vA3t4JtVJV/cuXvNb3CMmuuokzuIOhto7HY6LO1HJ4thzXOw9YrZN44ZM+2UHekHPTRgWTtLbZzPHQP/dVl5JG3b2hWtYeDTZEevl4PXx6gOTk+ZQ4SKtgdSCLwuP75S6RBzwku0PiHjT47XpcXCrQEtArWyfXoFpBQrWKw+xtK8yoHhB+3Ff7BwSKoO3fbX0PSBp0D72odJci1vEIerBIS48j2GoOg00Qelb7XRZ2D1QFrf3QKKW6iUpd6HF0fqr1rpxqfq6D9J+q0dC4bw7OK5JsHOeqttKSZ+L7hvzWgPBlfGC5/orZcymNKvIcXF+F2U0L4a1t+sS0hvM3jwOlICD4IXnfV6+3JnFptVs/LCPu5PA1H5RUzp+Zd4U1QP5BEZ91TbwVvVvI7kMNhvy6q9PXNxbE4zy9sM5WcykYeZ3RzYpZf74r63iU6fW/Sy7Wu/f+HNSvmWIWE+Zt1968OKv93EH8LAAD//wMAUEsDBBQABgAIAAAAIQBSIELMOwEAAEUCAAARAAgBZG9jUHJvcHMvY29yZS54bWwgogQBKKAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACMkV1PwjAUhu9N/A9L77duTFCbrSRquJLERIzGu6Y9QMP6kbY49u8tAyZ+XHjZvG+fPue0mu5Uk3yA89LoGhVZjhLQ3AipVzV6WczSG5T4wLRgjdFQow48mtLLi4pbwo2DJ2csuCDBJ5GkPeG2RusQLMHY8zUo5rPY0DFcGqdYiEe3wpbxDVsBHuX5BCsITLDA8B6Y2oGIjkjBB6TduqYHCI6hAQU6eFxkBf7qBnDK/3mhT86aSobOxpmOuudswQ/h0N55ORTbts3asteI/gV+mz8+96OmUu93xQHR/X4a5sM8rnIpQdx1VMlum2zMxmjjocK/C5XgvSLhDlgAkcRHyUHxlLyW9w+LGaKjfDRJ83FaFouiJOUtGU/eK/zjPh2A6mjxb+LVNcmLM+IJQHvv7x9PPwEAAP//AwBQSwMEFAAGAAgAAAAhADMSSzfUAQAArAMAABAACAFkb2NQcm9wcy9hcHAueG1sIKIEASigAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAApFNNbxMxEL0j8R8W3xtvSlWhyOsKtVQ9gIiUtNfKeGcTC8de2dNVwqk0QiqHII6ceyjHXpBAgn+zLfRn4N1V022DOMBtPp6f3zyP2dZ0oqMCnFfWJKTbiUkERtpUmVFC9oe7a09I5FGYVGhrICEz8GSLP3zA+s7m4FCBjwKF8QkZI+Y9Sr0cw0T4Tmib0MmsmwgMqRtRm2VKwo6VRxMwSNfjeJPCFMGkkK7lS0LSMPYK/FfS1MpKnz8YzvIgmLOnea6VFBim5C+UdNbbDKNnUwma0XaTBXUDkEdO4YzHjLZTNpBCw3Yg5pnQHhi9LbA9EJVpfaGc56zAXgESrYu8ehNs2yDRK+GhkpOQQjglDAZZFaxJ6ljnHh0v5xfl/Ed5clGefK2C+SmjAdg067B9ph2rDd6tASH4K7Dhuvq4uHq/uPz+qXy7uPx2fH3++f8vqpQ2kwcFdz0ZKtTgX2Z94fAPFq23LaoFNgY1Wn9+OPv15ez6+N2q0KU39zCPDneVRnA7AkVl/spw9QMFmfeEPVfmtd/PhzYchJuXvltkg7FwkIblWG7CssD2wiM7XZFsj4UZQXqDWW1Ue3nQfD7e3ezEj+Owcq0ao7ffjP8GAAD//wMAUEsBAi0AFAAGAAgAAAAhAGLunWheAQAAkAQAABMAAAAAAAAAAAAAAAAAAAAAAFtDb250ZW50X1R5cGVzXS54bWxQSwECLQAUAAYACAAAACEAtVUwI/QAAABMAgAACwAAAAAAAAAAAAAAAACXAwAAX3JlbHMvLnJlbHNQSwECLQAUAAYACAAAACEA/RzsRR8DAACqBgAADwAAAAAAAAAAAAAAAAC8BgAAeGwvd29ya2Jvb2sueG1sUEsBAi0AFAAGAAgAAAAhAIE+lJfzAAAAugIAABoAAAAAAAAAAAAAAAAACAoAAHhsL19yZWxzL3dvcmtib29rLnhtbC5yZWxzUEsBAi0AFAAGAAgAAAAhAOleLVkzBwAAQh8AABgAAAAAAAAAAAAAAAAAOwwAAHhsL3dvcmtzaGVldHMvc2hlZXQxLnhtbFBLAQItABQABgAIAAAAIQAwD4hr7QYAAN4dAAATAAAAAAAAAAAAAAAAAKQTAAB4bC90aGVtZS90aGVtZTEueG1sUEsBAi0AFAAGAAgAAAAhAPr0C8e2AwAA+QoAAA0AAAAAAAAAAAAAAAAAwhoAAHhsL3N0eWxlcy54bWxQSwECLQAUAAYACAAAACEA2F/wOEgDAABcCAAAFAAAAAAAAAAAAAAAAACjHgAAeGwvc2hhcmVkU3RyaW5ncy54bWxQSwECLQAUAAYACAAAACEAUiBCzDsBAABFAgAAEQAAAAAAAAAAAAAAAAAdIgAAZG9jUHJvcHMvY29yZS54bWxQSwECLQAUAAYACAAAACEAMxJLN9QBAACsAwAAEAAAAAAAAAAAAAAAAACPJAAAZG9jUHJvcHMvYXBwLnhtbFBLBQYAAAAACgAKAIACAACZJwAAAAA=`;
+
+function buildXlsx() {
+  const order = displayOrder.length===explorers.length
+    ? displayOrder : [...Array(explorers.length).keys()];
+
+  // テンプレートを読み込む
+  const tmplBin = XLSX.read(TMPL_B64, {type:'base64'});
+  const wb = tmplBin;
+  const ws = wb.Sheets['探索者一覧'];
+
+  // テンプレートヘッダー行からcolIdxを構築
+  // テンプレートの列順: 名前,年齢,身長(cm),体重(kg),STR,CON,POW,DEX,APP,SIZ,INT,EDU,HP,MP,DB,SAN値,所持金,...
+  const TMPL_HEADERS = [
+    '名前','年齢','身長(cm)','体重(kg)',
+    'STR','CON','POW','DEX','APP','SIZ','INT','EDU',
+    'HP','MP','DB','SAN値','所持金',
+    '回避','キック','組み付き','こぶし（パンチ）','頭突き','投擲','マーシャルアーツ',
+    '拳銃','サブマシンガン','ショットガン','マシンガン','ライフル',
+    '応急手当','鍵開け','隠す','隠れる','聞き耳','忍び歩き','写真術','精神分析',
+    '追跡','登攀','図書館','目星',
+    '運転','機械修理','重機械操作','乗馬','水泳','製作','操縦','跳躍','電気修理',
+    'ナビゲート','変装','言いくるめ','信用','説得','値切り','母国語',
+    '医学','オカルト','化学','クトゥルフ神話','芸術','経理','考古学','コンピューター',
+    '心理学','人類学','生物学','地質学','電子工学','天文学','博物学','物理学','法律',
+    '薬学','歴史','その他'
+  ];
+  const colIdx = {};
+  TMPL_HEADERS.forEach((h,i) => colIdx[h] = i);
+  const totalCols = TMPL_HEADERS.length;
+
+  // テンプレートのヘッダー行（row=0）からスタイルを取得
+  const getHdrStyle = (ci) => {
+    const addr = XLSX.utils.encode_cell({r:0, c:ci});
+    return ws[addr] ? ws[addr].s : undefined;
+  };
+
+  // 右寄せ対象列（テンプレートで style=1 が付いていた列）
+  const RIGHT_ALIGN_COLS = new Set(['製作','操縦','母国語','芸術','クトゥルフ神話']);
+
+  // その他列は折り返し+左寄せ
+  const WRAP_LEFT_COLS = new Set(['その他']);
+
+  // データ行を書き込む
+  order.forEach((ei, ri) => {
+    const e = explorers[ei];
+    const r = ri + 1; // 1行目はヘッダー
+
+    const put = (h, val, fillInfo=null, rightAlign=false) => {
+      const c = colIdx[h];
+      if (c === undefined || val === undefined || val === null || val === '') return;
+      const isNum = typeof val === 'number';
+      const isRight = rightAlign || RIGHT_ALIGN_COLS.has(h);
+      const isWrapLeft = WRAP_LEFT_COLS.has(h);
+
+      // テンプレートヘッダーのスタイルをベースに継承
+      const hdrS = getHdrStyle(c);
+      const baseFont = {name:'ＭＳ Ｐゴシック', sz:12};
+      let align = isWrapLeft
+        ? {horizontal:'left', vertical:'top', wrapText:true}
+        : {horizontal:isRight?'right':'center', vertical:'center'};
+
+      const cellObj = {v:val, t:isNum?'n':'s', s:{font:{...baseFont}, alignment:align}};
+
+      if (fillInfo) {
+        if (fillInfo.bg) {
+          cellObj.s.fill = {fgColor:{rgb:fillInfo.bg}, patternType:'solid'};
+        }
+        cellObj.s.font = {...baseFont, color:{rgb:fillInfo.font}};
+      }
+      ws[XLSX.utils.encode_cell({r, c})] = cellObj;
+    };
+
+    put('名前',    e.name);
+    put('年齢',    e.age ? parseInt(e.age) : undefined);
+    put('身長(cm)', e.height ? parseFloat(e.height) : undefined);
+    put('体重(kg)', e.weight ? parseFloat(e.weight) : undefined);
+    put('DB',      e.DB);
+    put('SAN値',   e.現在SAN値 !== '' ? e.現在SAN値 : undefined);
+    if (e.所持金 != null) put('所持金', e.所持金);
+
+    for (const key of STAT_KEYS) {
+      const val = e.stats[key];
+      if (val === undefined) continue;
+      const fill = statFillRgb(key, val);
+      if (key === 'HP') { put('HP', val, fill); }
+      else if (key === 'MP') { put('MP', val, fill); }
+      else { put(key, val, fill); }
+    }
+
+    for (const sk of STANDARD_SKILLS) {
+      const entry = e.skills[sk];
+      if (entry === undefined) continue;
+      if (typeof entry === 'object') {
+        put(sk, `${entry.val}\u3000${entry.sub}`, null, true);
+      } else {
+        put(sk, entry);
+      }
+    }
+
+    // その他列（改行区切り）
+    if (e.otherSkills.length) {
+      const c = colIdx['その他'];
+      if (c !== undefined) {
+        const cellVal = e.otherSkills.map(o => `${o.val}\u3000${o.label}`).join('\n');
+        ws[XLSX.utils.encode_cell({r, c})] = {
+          v: cellVal, t:'s',
+          s:{
+            font:{name:'ＭＳ Ｐゴシック', sz:12},
+            alignment:{horizontal:'left', vertical:'top', wrapText:true}
+          }
+        };
+      }
+    }
+  });
+
+  // !refを更新（ヘッダー行＋データ行）
+  ws['!ref'] = XLSX.utils.encode_range({s:{r:0,c:0}, e:{r:order.length, c:totalCols-1}});
+
+  XLSX.writeFile(wb, '探索者表.xlsx');
+}
+// ══════════════════════════════════════════════
+// トースト
+// ══════════════════════════════════════════════
+const toastWrap=document.getElementById('toast-wrap');
+function toast(type,msg,duration=4000){
+  const el=document.createElement('div');
+  el.className=`toast ${type}`;
+  const ico={ok:'✓ ',err:'✗ ',loading:''};
+  const sp=type==='loading'?'<div class="spin"></div>':'';
+  el.innerHTML=`${sp}<span>${ico[type]||''}${msg}</span>`;
+  toastWrap.appendChild(el);
+  if(type!=='loading'){
+    setTimeout(()=>{el.classList.add('fade');setTimeout(()=>el.remove(),400);},duration);
+  }
+  return el;
+}
+
+// ══════════════════════════════════════════════
+// ファイル処理
+// ══════════════════════════════════════════════
+const dz=document.getElementById('dz');
+const fi=document.getElementById('file-input');
+const btnDl=document.getElementById('btn-dl');
+dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('over');});
+dz.addEventListener('dragleave',()=>dz.classList.remove('over'));
+dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('over');handleFiles(e.dataTransfer.files);});
+fi.addEventListener('change',e=>{handleFiles(e.target.files);fi.value='';});
+
+async function handleFiles(files){
+  const arr=Array.from(files);
+  const results=await Promise.all(arr.map(async file=>{
+    const t=toast('loading',`${file.name} を処理中…`);
+    try{
+      const text=await file.text();
+      const data=parseText(text);
+      t.remove();
+      return{file,data,ok:!!data.name};
+    }catch(e){t.remove();return{file,data:null,ok:false};}
+  }));
+  let added=0;
+  for(const{file,data,ok} of results){
+    if(!ok){toast('err',`「${file.name}」から名前を取得できませんでした`);continue;}
+    explorers.push(data);
+    added++;
+  }
+  if(added>0){
+    displayOrder=[...Array(explorers.length).keys()];
+    renderTable();
+    btnDl.disabled=false;
+    toast('ok',added===1
+      ?`「${results.find(r=>r.ok).data.name}」の記録を追加しました`
+      :`${added} 名の探索者を追加しました`);
+  }
+}
+
+function downloadXlsx(){buildXlsx();}
+function resetAll(){
+  if(!confirm('登録済みデータをすべてリセットしますか？')) return;
+  explorers=[];displayOrder=[];
+  renderTable();
+  btnDl.disabled=true;
+  toast('ok','データをリセットしました');
+}
+</script>
+</body>
+</html>
